@@ -16,6 +16,7 @@ public class JwtService {
     public static final String SCOPE_USER = "user";
     public static final String SCOPE_SHARE = "share";
     public static final String SCOPE_MFA = "mfa";
+    public static final String CLAIM_TOKEN_VERSION = "ver";
 
     private final JwtKeyProvider keyProvider;
     private final GreyDriveProperties properties;
@@ -25,11 +26,12 @@ public class JwtService {
         this.properties = properties;
     }
 
-    public String issueUserToken(long userId, String username) {
+    public String issueUserToken(long userId, String username, long tokenVersion) {
         Instant now = Instant.now();
         return Jwts.builder()
                 .subject(String.valueOf(userId))
                 .claim("username", username)
+                .claim(CLAIM_TOKEN_VERSION, tokenVersion)
                 .claim(SCOPE, SCOPE_USER)
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(now.plus(properties.getSecurity().getJwtTtl())))
@@ -76,8 +78,10 @@ public class JwtService {
         if (!SCOPE_USER.equals(claims.get(SCOPE, String.class))) {
             throw new IllegalArgumentException("不是用户令牌");
         }
+        Object versionClaim = claims.get(CLAIM_TOKEN_VERSION);
+        long tokenVersion = versionClaim instanceof Number number ? number.longValue() : 0L;
         return new JwtPrincipal(Long.parseLong(claims.getSubject()),
-                claims.get("username", String.class), claims.getExpiration().toInstant());
+                claims.get("username", String.class), tokenVersion, claims.getExpiration().toInstant());
     }
 
     public SharePrincipal parseShareToken(String token) {
@@ -94,7 +98,7 @@ public class JwtService {
         return jws.getPayload();
     }
 
-    public record JwtPrincipal(Long userId, String username, Instant expiresAt) {
+    public record JwtPrincipal(Long userId, String username, long tokenVersion, Instant expiresAt) {
     }
 
     public record SharePrincipal(Long shareId, String shareToken, Instant expiresAt) {

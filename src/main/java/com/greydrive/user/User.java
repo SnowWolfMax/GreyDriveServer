@@ -41,6 +41,10 @@ public class User {
 
     private Instant lastLoginAt;
 
+    /** 用户级令牌版本，写入 JWT；登出/改密/强制下线时递增，旧 access token 立即失效。 */
+    @Column(nullable = false)
+    private long tokenVersion;
+
     @PrePersist
     void prePersist() {
         Instant now = Instant.now();

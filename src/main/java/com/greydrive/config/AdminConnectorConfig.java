@@ -15,11 +15,11 @@ import java.net.ServerSocket;
 import java.nio.charset.StandardCharsets;
 
 /**
- * 在 server.port 之外额外监听管理后台端口（默认 80）。
+ * 在 server.port 之外额外监听管理后台端口（默认关闭；显式 enabled=true 才启用）。
  * 端口不可用时仅告警，不影响主服务启动。
  */
 @Component
-@ConditionalOnProperty(prefix = "greydrive.admin", name = "enabled", havingValue = "true", matchIfMissing = true)
+@ConditionalOnProperty(prefix = "greydrive.admin", name = "enabled", havingValue = "true", matchIfMissing = false)
 public class AdminConnectorConfig implements WebServerFactoryCustomizer<TomcatServletWebServerFactory> {
 
     private static final Logger log = LoggerFactory.getLogger(AdminConnectorConfig.class);

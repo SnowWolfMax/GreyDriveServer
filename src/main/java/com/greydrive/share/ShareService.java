@@ -24,6 +24,7 @@ import java.nio.file.Path;
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Comparator;
@@ -36,6 +37,11 @@ public class ShareService {
 
     private static final String CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     private static final SecureRandom RANDOM = new SecureRandom();
+    private static final int MAX_CODE_FAILURES_PER_IP = 5;
+    private static final Duration CODE_FAILURE_WINDOW = Duration.ofMinutes(5);
+    private static final int MAX_GLOBAL_CODE_FAILURES = 30;
+    private static final long GLOBAL_COOLDOWN_NANOS = Duration.ofSeconds(5).toNanos();
+    private static final long MAX_SHARE_EXPIRY_SECONDS = Duration.ofDays(3650).getSeconds();
 
     private final ShareRepository shareRepository;
     private final CloudFileRepository fileRepository;
@@ -48,7 +54,11 @@ public class ShareService {
     private final GreyDriveProperties properties;
     private final OperationLogService operationLogService;
     private final Cache<String, AtomicInteger> codeAttempts = Caffeine.newBuilder()
-            .expireAfterWrite(Duration.ofMinutes(5))
+            .expireAfterWrite(CODE_FAILURE_WINDOW)
+            .maximumSize(10_000)
+            .build();
+    private final Cache<Long, GlobalCodeAttempts> shareCodeAttempts = Caffeine.newBuilder()
+            .expireAfterAccess(CODE_FAILURE_WINDOW)
             .maximumSize(10_000)
             .build();
 
@@ -151,14 +161,22 @@ public class ShareService {
         if (share.getCodeHash() != null) {
             String key = token + "|" + WebRequestInfo.clientIp();
             AtomicInteger attempts = codeAttempts.get(key, k -> new AtomicInteger());
-            if (attempts.get() >= 5) {
+            if (attempts.get() >= MAX_CODE_FAILURES_PER_IP) {
                 throw new BizException(ErrorCode.RATE_LIMITED, "提取码尝试次数过多，请稍后再试");
             }
-            if (code == null || code.isBlank() || !passwordEncoder.matches(code, share.getCodeHash())) {
+            GlobalCodeAttempts globalAttempts = shareCodeAttempts.get(share.getId(), k -> new GlobalCodeAttempts());
+            if (!globalAttempts.tryAttempt()) {
+                throw new BizException(ErrorCode.RATE_LIMITED, "该分享提取码校验过于频繁，请稍后再试");
+            }
+            boolean matched = code != null && !code.isBlank()
+                    && passwordEncoder.matches(code, share.getCodeHash());
+            if (!matched) {
                 attempts.incrementAndGet();
+                globalAttempts.recordFailure();
                 throw new BizException(ErrorCode.SHARE_CODE_INVALID);
             }
             codeAttempts.invalidate(key);
+            globalAttempts.reset();
         }
         String shareToken = jwtService.issueShareToken(share.getId(), share.getToken());
         return new VerifyShareResponse(shareToken, share.getPermission(),
@@ -190,8 +208,9 @@ public class ShareService {
         int pageSize = Math.max(1, Math.min(size, properties.getPagination().getMaxSize()));
         int pageNo = Math.max(1, page);
         long total = items.size();
-        int from = Math.min((pageNo - 1) * pageSize, items.size());
-        int to = Math.min(from + pageSize, items.size());
+        long offset = Math.max(0L, (long) (pageNo - 1) * pageSize);
+        int from = (int) Math.min(offset, items.size());
+        int to = (int) Math.min((long) from + pageSize, items.size());
         return PageResult.of(new ArrayList<>(items.subList(from, to)), pageNo, pageSize, total);
     }
 
@@ -293,10 +312,19 @@ public class ShareService {
 
     private Instant resolveExpiry(Long expiresInSeconds, Instant now) {
         if (expiresInSeconds != null && expiresInSeconds > 0) {
+            if (expiresInSeconds > MAX_SHARE_EXPIRY_SECONDS) {
+                throw new BizException(ErrorCode.INVALID_PARAM, "分享有效期不能超过 10 年");
+            }
             return now.plusSeconds(expiresInSeconds);
         }
         Duration defaultTtl = properties.getShare().getDefaultTtl();
-        return defaultTtl == null ? null : now.plus(defaultTtl);
+        if (defaultTtl == null) {
+            return null;
+        }
+        if (defaultTtl.getSeconds() > MAX_SHARE_EXPIRY_SECONDS) {
+            throw new BizException(ErrorCode.INVALID_PARAM, "分享默认有效期不能超过 10 年");
+        }
+        return now.plus(defaultTtl);
     }
 
     private String randomToken() {
@@ -312,5 +340,49 @@ public class ShareService {
             sb.append(CODE_ALPHABET.charAt(RANDOM.nextInt(CODE_ALPHABET.length())));
         }
         return sb.toString();
+    }
+
+    /**
+     * 单分享全局提取码失败限制：5 分钟窗口内最多 30 次失败，成功后清零。
+     * 达到上限后不整段锁死 5 分钟，而是每 5 秒只放行 1 次尝试，既把分布在不同 IP
+     * 的暴力尝试压到约 12 次/分钟，也不会因为 30 次错误请求让分享校验停摆。
+     */
+    private static final class GlobalCodeAttempts {
+        private final ArrayDeque<Long> failures = new ArrayDeque<>();
+        private long blockedUntilNanos = 0L;
+
+        synchronized boolean tryAttempt() {
+            long now = System.nanoTime();
+            prune(now);
+            if (failures.size() < MAX_GLOBAL_CODE_FAILURES) {
+                return true;
+            }
+            if (now < blockedUntilNanos) {
+                return false;
+            }
+            blockedUntilNanos = now + GLOBAL_COOLDOWN_NANOS;
+            return true;
+        }
+
+        synchronized void recordFailure() {
+            long now = System.nanoTime();
+            prune(now);
+            failures.addLast(now);
+            if (failures.size() >= MAX_GLOBAL_CODE_FAILURES) {
+                blockedUntilNanos = now + GLOBAL_COOLDOWN_NANOS;
+            }
+        }
+
+        synchronized void reset() {
+            failures.clear();
+            blockedUntilNanos = 0L;
+        }
+
+        private void prune(long now) {
+            long cutoff = now - CODE_FAILURE_WINDOW.toNanos();
+            while (!failures.isEmpty() && failures.peekFirst() < cutoff) {
+                failures.pollFirst();
+            }
+        }
     }
 }

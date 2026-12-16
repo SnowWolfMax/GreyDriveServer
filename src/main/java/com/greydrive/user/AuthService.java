@@ -105,7 +105,7 @@ public class AuthService {
         List<String> recoveryCodes = mfaService.enable(user, code);
         operationLogService.record(uid, "MFA_ENABLE", "USER", uid, null,
                 WebRequestInfo.clientIp(), WebRequestInfo.userAgent(), true);
-        String token = jwtService.issueUserToken(user.getId(), user.getUsername());
+        String token = jwtService.issueUserToken(user.getId(), user.getUsername(), user.getTokenVersion());
         String refreshToken = refreshTokenService.issue(user.getId());
         return new MfaEnableResponse(token, "Bearer", properties.getSecurity().getJwtTtl().toSeconds(),
                 toView(user), recoveryCodes, refreshToken);
@@ -190,6 +190,7 @@ public class AuthService {
             throw new BizException(ErrorCode.BAD_CREDENTIALS, "原密码错误");
         }
         user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
+        user.setTokenVersion(user.getTokenVersion() + 1);
         userRepository.save(user);
         refreshTokenService.revokeAll(userId);
         operationLogService.record(userId, "PASSWORD_CHANGE", "USER", userId, null,
@@ -203,6 +204,7 @@ public class AuthService {
         } else {
             refreshTokenService.revoke(refreshToken);
         }
+        bumpTokenVersion(userId);
         operationLogService.record(userId, "LOGOUT", "USER", userId, null,
                 WebRequestInfo.clientIp(), WebRequestInfo.userAgent(), true);
     }
@@ -211,7 +213,7 @@ public class AuthService {
     public TokenPairResponse refresh(RefreshRequest request) {
         RefreshTokenService.Rotation rotation = refreshTokenService.rotate(request.refreshToken());
         User user = findUser(rotation.userId());
-        String accessToken = jwtService.issueUserToken(user.getId(), user.getUsername());
+        String accessToken = jwtService.issueUserToken(user.getId(), user.getUsername(), user.getTokenVersion());
         return new TokenPairResponse(accessToken, rotation.refreshToken(), "Bearer",
                 properties.getSecurity().getJwtTtl().toSeconds());
     }
@@ -224,6 +226,7 @@ public class AuthService {
     @Transactional
     public void revokeSession(long userId, long sessionId) {
         refreshTokenService.revokeSession(userId, sessionId);
+        bumpTokenVersion(userId);
     }
 
     public User findUser(long userId) {
@@ -233,12 +236,18 @@ public class AuthService {
     private LoginResponse completeLogin(User user) {
         user.setLastLoginAt(Instant.now());
         userRepository.save(user);
-        String token = jwtService.issueUserToken(user.getId(), user.getUsername());
+        String token = jwtService.issueUserToken(user.getId(), user.getUsername(), user.getTokenVersion());
         String refreshToken = refreshTokenService.issue(user.getId());
         operationLogService.record(user.getId(), "LOGIN", "USER", user.getId(), null,
                 WebRequestInfo.clientIp(), WebRequestInfo.userAgent(), true);
         return new LoginResponse(token, "Bearer", properties.getSecurity().getJwtTtl().toSeconds(),
                 toView(user), false, false, null, refreshToken);
+    }
+
+    private void bumpTokenVersion(long userId) {
+        User user = findUser(userId);
+        user.setTokenVersion(user.getTokenVersion() + 1);
+        userRepository.save(user);
     }
 
     private long resolveMfaUser(Long userId, String mfaToken, String expectedPurpose) {

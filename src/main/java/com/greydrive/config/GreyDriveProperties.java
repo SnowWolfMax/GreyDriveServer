@@ -31,7 +31,7 @@ public class GreyDriveProperties {
     @Getter
     @Setter
     public static class Admin {
-        private boolean enabled = true;
+        private boolean enabled = false;
         private int port = 80;
     }
 
@@ -45,6 +45,8 @@ public class GreyDriveProperties {
         private boolean mfaRequired = true;
         private Duration mfaChallengeTtl = Duration.ofMinutes(5);
         private String mfaIssuer = "GreyDrive";
+        /** 可信反向代理地址白名单（精确匹配），为空时不采信 X-Forwarded-For。 */
+        private List<String> trustedProxies = new ArrayList<>();
     }
 
     @Getter
