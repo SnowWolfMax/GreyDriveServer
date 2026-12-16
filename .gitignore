@@ -1,10 +1,14 @@
 # 构建产物
-target/
+/target/
 *.jar
-dist/
+/dist/
 
 # 运行时数据（数据库、文件内容、密钥、日志）
-data/
+/data/
+
+# 运行期生成的配置（首次启动由 Bootstrap 从 classpath:/application.yml 复制，
+# 不能提交：它优先级高于 jar 内默认值，会让后续新增的默认配置项失效）
+/config/
 
 # IDE / 系统
 .idea/

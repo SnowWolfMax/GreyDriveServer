@@ -27,7 +27,16 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest
+/**
+ * 测试只读取 classpath 下的 application.yml + application-test.yml。
+ * 默认配置位置包含 file:./config/，一旦在项目根目录启动过服务（Bootstrap 会生成
+ * config/application.yml），该运行期配置优先级高于 classpath 的 test profile，
+ * 会把 mfa-required 等测试开关覆盖掉，导致所有需要登录的用例 401。
+ */
+@SpringBootTest(properties = {
+        "spring.config.location=optional:classpath:/",
+        "greydrive.security.mfa-required=false"
+})
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 public abstract class BaseIT {
