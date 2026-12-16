@@ -46,7 +46,9 @@ public final class MimeTypeUtil {
         if (idx < 0 || idx == fileName.length() - 1) {
             return "";
         }
-        return fileName.substring(idx + 1).toLowerCase(Locale.ROOT);
+        String ext = fileName.substring(idx + 1).toLowerCase(Locale.ROOT);
+        // files.ext 列为 VARCHAR(32)，超长扩展名按无扩展名处理，避免写库溢出
+        return ext.length() > 32 ? "" : ext;
     }
 
     public static String guess(String fileName) {

@@ -1,6 +1,7 @@
 package com.greydrive.tag;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -12,9 +13,13 @@ public interface FileTagRepository extends JpaRepository<FileTag, Long> {
 
     boolean existsByFileIdAndTagId(Long fileId, Long tagId);
 
-    void deleteByFileId(Long fileId);
+    @Modifying(flushAutomatically = true)
+    @Query("delete from FileTag ft where ft.fileId = :fileId")
+    void deleteByFileId(@Param("fileId") Long fileId);
 
-    void deleteByTagId(Long tagId);
+    @Modifying(flushAutomatically = true)
+    @Query("delete from FileTag ft where ft.tagId = :tagId")
+    void deleteByTagId(@Param("tagId") Long tagId);
 
     @Query("select ft.fileId from FileTag ft where ft.tagId = :tagId")
     List<Long> findFileIdsByTagId(@Param("tagId") Long tagId);

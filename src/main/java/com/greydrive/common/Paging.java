@@ -15,6 +15,14 @@ public final class Paging {
                               String defaultSort, int defaultSize, int maxSize) {
         int p = page == null || page < 1 ? 1 : page;
         int s = size == null || size < 1 ? defaultSize : Math.min(size, maxSize);
+        if (s < 1) {
+            s = 1;
+        }
+        // JPA 的 setFirstResult 接收 int，(page-1)*size 不能超过 Integer.MAX_VALUE
+        int maxPage = (int) Math.min(Integer.MAX_VALUE, (long) Integer.MAX_VALUE / s + 1);
+        if (p > maxPage) {
+            p = maxPage;
+        }
         Sort sortSpec = parseSort(sort, allowedSortFields, defaultSort);
         return PageRequest.of(p - 1, s, sortSpec);
     }

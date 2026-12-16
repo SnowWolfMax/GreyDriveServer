@@ -72,6 +72,9 @@ public class TagService {
     @Transactional
     public List<TagView> setFileTags(long userId, long fileId, List<Long> tagIds) {
         fileService.requireFile(userId, fileId);
+        if (tagIds == null) {
+            throw new BizException(ErrorCode.INVALID_PARAM, "tagIds 不能为空");
+        }
         Set<Long> unique = new LinkedHashSet<>(tagIds);
         for (Long tagId : unique) {
             requireTag(userId, tagId);
@@ -122,7 +125,10 @@ public class TagService {
                 .toList();
     }
 
-    private Tag requireTag(long userId, long tagId) {
+    private Tag requireTag(long userId, Long tagId) {
+        if (tagId == null) {
+            throw new BizException(ErrorCode.INVALID_PARAM, "tagId 不能为空");
+        }
         return tagRepository.findByIdAndUserId(tagId, userId)
                 .orElseThrow(() -> new BizException(ErrorCode.NOT_FOUND, "标签不存在"));
     }

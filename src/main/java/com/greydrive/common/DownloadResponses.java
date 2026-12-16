@@ -29,6 +29,12 @@ public final class DownloadResponses {
         baseHeaders.set(HttpHeaders.ACCEPT_RANGES, "bytes");
         baseHeaders.set(HttpHeaders.CONTENT_DISPOSITION, contentDisposition(fileName));
         if (total == 0) {
+            if (rangeHeader != null && !rangeHeader.isBlank()) {
+                return ResponseEntity.status(HttpStatus.REQUESTED_RANGE_NOT_SATISFIABLE)
+                        .headers(baseHeaders)
+                        .header(HttpHeaders.CONTENT_RANGE, "bytes */0")
+                        .build();
+            }
             return ResponseEntity.ok().headers(baseHeaders)
                     .contentLength(0).contentType(MediaType.parseMediaType(mime)).body(new byte[0]);
         }

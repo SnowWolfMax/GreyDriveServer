@@ -23,7 +23,8 @@ import java.util.Set;
 @RequestMapping("/api/v1/recycle")
 public class RecycleController {
 
-    private static final Set<String> SORT_FIELDS = Set.of("deletedAt", "name", "size");
+    private static final Set<String> FILE_SORT_FIELDS = Set.of("deletedAt", "name", "size");
+    private static final Set<String> FOLDER_SORT_FIELDS = Set.of("deletedAt", "name");
 
     private final RecycleService recycleService;
     private final OperationLogService operationLogService;
@@ -43,7 +44,8 @@ public class RecycleController {
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(required = false) Integer size,
             @RequestParam(required = false) String sort) {
-        Pageable pageable = Paging.of(page, size, sort, SORT_FIELDS, "deletedAt,desc",
+        Set<String> sortFields = "FOLDER".equalsIgnoreCase(type) ? FOLDER_SORT_FIELDS : FILE_SORT_FIELDS;
+        Pageable pageable = Paging.of(page, size, sort, sortFields, "deletedAt,desc",
                 properties.getPagination().getDefaultSize(), properties.getPagination().getMaxSize());
         return ApiResponse.ok(PageResult.of(recycleService.list(CurrentUser.id(), type, pageable)));
     }

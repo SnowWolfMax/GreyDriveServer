@@ -117,6 +117,7 @@ public class FileService {
         }
         file.setName(clean);
         file.setExt(MimeTypeUtil.extension(clean));
+        file.setMimeType(MimeTypeUtil.guess(clean));
         file.setUpdatedAt(Instant.now());
         file = fileRepository.save(file);
         operationLogService.record(userId, "FILE_RENAME", "FILE", fileId, clean, currentIp(), currentUa(), true);
@@ -223,7 +224,8 @@ public class FileService {
 
     @Transactional
     public FileVersion addVersion(long userId, long fileId, String sha256, long size, String mimeType, String note) {
-        CloudFile file = requireFile(userId, fileId);
+        CloudFile file = fileRepository.lockByIdAndUserIdAndDeletedFalse(fileId, userId)
+                .orElseThrow(() -> new BizException(ErrorCode.FILE_NOT_FOUND));
         int next = versionRepository.maxVersionNo(fileId) + 1;
         Instant now = Instant.now();
         blobService.retain(sha256);
