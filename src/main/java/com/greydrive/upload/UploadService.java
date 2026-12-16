@@ -135,7 +135,7 @@ public class UploadService {
                 session.getTotalChunks(), uploaded, session.getExpiresAt());
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = BizException.class)
     public ChunkResponse putChunk(long userId, String uploadId, int index, long contentLength, InputStream body) {
         UploadSession session = requireSession(userId, uploadId);
         if (!UploadSession.STATUS_UPLOADING.equals(session.getStatus())) {
@@ -171,18 +171,18 @@ public class UploadService {
                 }
             }
             if (written != expected) {
-                Files.deleteIfExists(temp);
                 throw new BizException(ErrorCode.SIZE_MISMATCH,
                         "分片大小不匹配，期望 " + expected + " 实际 " + written);
             }
             Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
         } catch (IOException e) {
+            throw new BizException(ErrorCode.STORAGE_ERROR, "写入分片失败");
+        } finally {
             try {
                 Files.deleteIfExists(temp);
             } catch (IOException ignored) {
-                // ignore
+                // 分片已成功移动时临时文件不存在，删除失败直接忽略
             }
-            throw new BizException(ErrorCode.STORAGE_ERROR, "写入分片失败");
         }
 
         String chunkSha = Hashing.hex(digest.digest());
@@ -197,7 +197,7 @@ public class UploadService {
         return new ChunkResponse(index, written, chunkSha, uploaded);
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = BizException.class)
     public CompleteUploadResponse complete(long userId, String uploadId) {
         UploadSession session = sessionRepository.lockById(uploadId)
                 .orElseThrow(() -> new BizException(ErrorCode.UPLOAD_NOT_FOUND));
