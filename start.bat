@@ -48,7 +48,7 @@ if not defined JAVA_OPTS if defined GREYDRIVE_GC set "GC_MODE=%GREYDRIVE_GC%"
 if not defined JAVA_OPTS set "GC_OPTS=-XX:+UseSerialGC"
 if not defined JAVA_OPTS if /i "%GC_MODE%"=="zgc" set "GC_OPTS=-XX:+UseZGC"
 if not defined JAVA_OPTS if /i "%GC_MODE%"=="zgc" if %JMAJOR% LSS 23 set "GC_OPTS=%GC_OPTS% -XX:+ZGenerational"
-if not defined JAVA_OPTS set "JAVA_OPTS=-Xms64m -Xmx512m -XX:MaxMetaspaceSize=192m -XX:ReservedCodeCacheSize=128m %GC_OPTS%"
+if not defined JAVA_OPTS set "JAVA_OPTS=-Xms64m -Xmx512m -Xss512k -XX:MaxMetaspaceSize=192m -XX:ReservedCodeCacheSize=128m %GC_OPTS%"
 
 rem Keep data persistent when launched from a self-extracting package (temp dir)
 set "DATA_HOME=%LOCALAPPDATA%\GreyDrive\data"

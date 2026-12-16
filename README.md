@@ -32,6 +32,9 @@ mvn clean package
 
 产物：`target/GreyDrive.jar`。
 
+> 当前沙箱环境通过代理访问 Maven 仓库，构建命令为
+> `mvn -s maven-settings.xml clean package`。`maven-settings.xml` 仅为该环境准备，正常环境无需使用。
+
 ## 启动
 
 ```bash
@@ -159,7 +162,5 @@ tar czf greydrive-backup-$(date +%F).tgz config data
 - [自主决策记录](docs/06-decision-record.md)
 - [验收文档](docs/07-acceptance.md)
 - [已知限制](docs/08-known-limitations.md)
-
-## 开源协议
-
-[Apache License 2.0](LICENSE)
+- [服务端选型说明（云服务器版）](docs/服务端选型说明（云服务器版）.md)
+- [服务端选型说明（私人内网版）](docs/服务端选型说明（私人内网版）.md)

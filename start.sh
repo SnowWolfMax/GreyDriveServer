@@ -60,7 +60,7 @@ if [ -z "${JAVA_OPTS:-}" ]; then
             GC_OPTS="$GC_OPTS -XX:+ZGenerational"
         fi
     fi
-    JAVA_OPTS="-Xms64m -Xmx512m -XX:MaxMetaspaceSize=192m -XX:ReservedCodeCacheSize=128m $GC_OPTS"
+    JAVA_OPTS="-Xms64m -Xmx512m -Xss512k -XX:MaxMetaspaceSize=192m -XX:ReservedCodeCacheSize=128m $GC_OPTS"
 fi
 
 cat <<'BANNER'

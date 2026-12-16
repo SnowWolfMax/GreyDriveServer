@@ -7,9 +7,10 @@ Optional native acceleration for GreyDrive, loaded by `com.greydrive.nativebridg
 | Function | Java fallback | Notes |
 |---|---|---|
 | `thumbnail(src, dst, edge)` | Thumbnailator / ImageIO | Decodes, resizes and JPEG-encodes in Rust |
+| `mergeChunks(dir, count, target)` | 流式复制 + `MessageDigest` | 按序合并 `0.part…` 并返回 SHA-256，固定 1 MB 缓冲 |
 
-The function takes file paths (never large byte arrays), so nothing is copied across JNI.
-Any error or panic returns `false`; `PreviewService` then falls back to Thumbnailator.
+The functions take file paths (never large byte arrays), so nothing is copied across JNI.
+Any error or panic returns `null`/`false`; Java then falls back to its own implementation.
 
 Measured on Linux x86_64, 4000x3000 JPEG -> 320 px preview:
 
@@ -18,8 +19,9 @@ Measured on Linux x86_64, 4000x3000 JPEG -> 320 px preview:
 | Thumbnailator (Java) | ~267 ms |
 | Rust (image + Lanczos3) | ~70 ms |
 
-SHA-256 was benchmarked too and intentionally **not** moved to Rust: Java 21 already uses
-SHA-NI intrinsics and was equal or slightly faster than the `sha2` crate.
+SHA-256 alone was benchmarked and intentionally **not** exposed as a separate call: Java 21
+already uses SHA-NI intrinsics. The merge path instead hashes with `ring` (also SHA-NI), so
+合并和哈希在同一次遍历里完成，不需要再把文件读一遍。
 
 ## Build
 

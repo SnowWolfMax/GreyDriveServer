@@ -11,6 +11,7 @@ import com.greydrive.file.CloudFile;
 import com.greydrive.file.CloudFileRepository;
 import com.greydrive.file.FileService;
 import com.greydrive.folder.FolderService;
+import com.greydrive.nativebridge.NativeMerge;
 import com.greydrive.storage.StoragePaths;
 import com.greydrive.upload.UploadDtos.*;
 import com.greydrive.version.FileVersion;
@@ -218,32 +219,46 @@ public class UploadService {
         }
 
         Path temp = storagePaths.newTempFile("merge");
-        MessageDigest digest = sha256();
-        long total = 0;
+        long total;
+        String sha;
         try {
             Files.createDirectories(temp.getParent());
-            try (OutputStream out = Files.newOutputStream(temp)) {
-                for (int i = 0; i < session.getTotalChunks(); i++) {
-                    Path chunkPath = storagePaths.chunkPath(uploadId, i);
-                    if (!Files.isRegularFile(chunkPath)) {
-                        throw new BizException(ErrorCode.CHUNK_MISSING, "缺少分片 " + i);
-                    }
-                    try (InputStream in = Files.newInputStream(chunkPath)) {
-                        byte[] buffer = new byte[64 * 1024];
-                        int read;
-                        while ((read = in.read(buffer)) != -1) {
-                            out.write(buffer, 0, read);
-                            digest.update(buffer, 0, read);
-                            total += read;
+            String nativeSha = NativeMerge.merge(storagePaths.chunkDir(uploadId),
+                    session.getTotalChunks(), temp);
+            if (nativeSha != null) {
+                log.debug("upload {} merged by native code", uploadId);
+                sha = nativeSha;
+                total = Files.size(temp);
+                if (total != session.getTotalSize()) {
+                    throw new BizException(ErrorCode.SIZE_MISMATCH,
+                            "合并后大小不匹配，期望 " + session.getTotalSize() + " 实际 " + total);
+                }
+            } else {
+                MessageDigest digest = sha256();
+                total = 0;
+                try (OutputStream out = Files.newOutputStream(temp)) {
+                    for (int i = 0; i < session.getTotalChunks(); i++) {
+                        Path chunkPath = storagePaths.chunkPath(uploadId, i);
+                        if (!Files.isRegularFile(chunkPath)) {
+                            throw new BizException(ErrorCode.CHUNK_MISSING, "缺少分片 " + i);
+                        }
+                        try (InputStream in = Files.newInputStream(chunkPath)) {
+                            byte[] buffer = new byte[64 * 1024];
+                            int read;
+                            while ((read = in.read(buffer)) != -1) {
+                                out.write(buffer, 0, read);
+                                digest.update(buffer, 0, read);
+                                total += read;
+                            }
                         }
                     }
                 }
+                if (total != session.getTotalSize()) {
+                    throw new BizException(ErrorCode.SIZE_MISMATCH,
+                            "合并后大小不匹配，期望 " + session.getTotalSize() + " 实际 " + total);
+                }
+                sha = Hashing.hex(digest.digest());
             }
-            if (total != session.getTotalSize()) {
-                throw new BizException(ErrorCode.SIZE_MISMATCH,
-                        "合并后大小不匹配，期望 " + session.getTotalSize() + " 实际 " + total);
-            }
-            String sha = Hashing.hex(digest.digest());
             if (session.getSha256() != null && !session.getSha256().equalsIgnoreCase(sha)) {
                 throw new BizException(ErrorCode.SIZE_MISMATCH, "文件哈希不匹配");
             }

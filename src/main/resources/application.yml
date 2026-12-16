@@ -1,6 +1,12 @@
 server:
   port: 20020
   address: 0.0.0.0
+  tomcat:
+    threads:
+      max: 50
+      min-spare: 5
+    accept-count: 100
+    max-connections: 2000
   compression:
     enabled: true
     mime-types: application/json,text/html,text/plain,text/css,application/javascript,image/svg+xml
@@ -16,7 +22,7 @@ spring:
     password: ""
     hikari:
       maximum-pool-size: 8
-      minimum-idle: 2
+      minimum-idle: 1
       connection-timeout: 15000
       max-lifetime: 1800000
   jpa:
