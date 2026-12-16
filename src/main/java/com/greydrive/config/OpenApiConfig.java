@@ -16,7 +16,7 @@ public class OpenApiConfig {
         return new OpenAPI()
                 .info(new Info()
                         .title("GreyDrive API")
-                        .version("1.0.0")
+                        .version("1.0.1")
                         .description("GreyDrive 单机云盘服务端 API"))
                 .components(new Components().addSecuritySchemes("bearerAuth",
                         new SecurityScheme()

@@ -19,7 +19,7 @@ import java.time.Instant;
 @Service
 public class SystemService {
 
-    private static final String VERSION = "1.0.0";
+    private static final String VERSION = "1.0.1";
 
     private final BlobRepository blobRepository;
     private final CloudFileRepository fileRepository;
