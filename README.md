@@ -88,6 +88,8 @@ data/logs/greydrive.log                   # 运行日志
 
 把 jar 复制到新目录再运行，相当于一个全新实例；数据不会自动跟随 jar 移动。
 
+已有 `config/application.yml` 时不会覆盖已有配置项；升级后新增的配置键会按新版本默认值自动补齐，已有值保持不变。
+
 ## 配置
 
 编辑 `config/application.yml` 后重启生效。常用项：
@@ -107,6 +109,7 @@ data/logs/greydrive.log                   # 运行日志
 | `greydrive.security.mfa-required` | true | 是否强制所有用户绑定 TOTP |
 | `greydrive.security.mfa-challenge-ttl` | PT5M | 登录二次验证挑战有效期 |
 | `greydrive.security.mfa-issuer` | GreyDrive | 认证器显示的发行方 |
+| `greydrive.security.trusted-proxies` | 空 | 可信反向代理 IP 白名单（为空时不采信 X-Forwarded-For） |
 | `greydrive.upload.session-ttl` | PT24H | 上传会话有效期 |
 | `greydrive.recycle.retention` | P30D | 回收站保留天数 |
 | `greydrive.share.default-ttl` | 不配置=永不过期 | 分享默认有效期 |
