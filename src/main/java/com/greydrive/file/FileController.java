@@ -40,14 +40,17 @@ public class FileController {
     private final StorageService storageService;
     private final OperationLogService operationLogService;
     private final GreyDriveProperties properties;
+    private final DownloadCompression downloadCompression;
 
     public FileController(FileService fileService, RecentService recentService, StorageService storageService,
-                          OperationLogService operationLogService, GreyDriveProperties properties) {
+                          OperationLogService operationLogService, GreyDriveProperties properties,
+                          DownloadCompression downloadCompression) {
         this.fileService = fileService;
         this.recentService = recentService;
         this.storageService = storageService;
         this.operationLogService = operationLogService;
         this.properties = properties;
+        this.downloadCompression = downloadCompression;
     }
 
     @Operation(summary = "文件列表与筛选")
@@ -107,7 +110,8 @@ public class FileController {
     @Operation(summary = "下载文件（支持 HTTP Range）")
     @GetMapping("/files/{id}/download")
     public ResponseEntity<?> download(@PathVariable long id,
-                                      @RequestHeader(value = HttpHeaders.RANGE, required = false) String range)
+                                      @RequestHeader(value = HttpHeaders.RANGE, required = false) String range,
+                                      @RequestHeader(value = HttpHeaders.ACCEPT_ENCODING, required = false) String acceptEncoding)
             throws IOException {
         long userId = CurrentUser.id();
         CloudFile file = fileService.requireFile(userId, id);
@@ -121,7 +125,8 @@ public class FileController {
         recentService.touch(userId, id);
         operationLogService.record(userId, "FILE_DOWNLOAD", "FILE", id, file.getName(),
                 WebRequestInfo.clientIp(), WebRequestInfo.userAgent(), true);
-        return DownloadResponses.build(path, file.getMimeType(), file.getName(), range);
+        return DownloadResponses.build(path, file.getMimeType(), file.getName(), range,
+                acceptEncoding, downloadCompression);
     }
 
     @Operation(summary = "收藏文件")

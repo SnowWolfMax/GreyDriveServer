@@ -27,6 +27,7 @@ public class GreyDriveProperties {
     private Preview preview = new Preview();
     private Pagination pagination = new Pagination();
     private Cleanup cleanup = new Cleanup();
+    private Download download = new Download();
 
     @Getter
     @Setter
@@ -90,5 +91,22 @@ public class GreyDriveProperties {
         private boolean enabled = true;
         private Duration chunkInterval = Duration.ofMinutes(10);
         private Duration recycleInterval = Duration.ofHours(1);
+    }
+
+    @Getter
+    @Setter
+    public static class Download {
+        private Compression compression = new Compression();
+    }
+
+    @Getter
+    @Setter
+    public static class Compression {
+        /** 是否在下载时按 Accept-Encoding 动态压缩 */
+        private boolean enabled = true;
+        /** 小于该字节数的文件不压缩 */
+        private long minSize = 1024;
+        /** gzip 压缩等级，1–9，默认 6；1 最快、9 体积最小 */
+        private int gzipLevel = 6;
     }
 }

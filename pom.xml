@@ -13,7 +13,7 @@
 
     <groupId>com.greydrive</groupId>
     <artifactId>grey-drive</artifactId>
-    <version>1.0.1</version>
+    <version>1.0.3</version>
     <name>GreyDrive</name>
     <description>GreyDrive - single-node cloud drive server</description>
 

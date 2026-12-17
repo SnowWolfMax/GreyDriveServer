@@ -1,7 +1,7 @@
 package com.greydrive.common;
 
+import org.springframework.core.io.AbstractResource;
 import org.springframework.core.io.FileSystemResource;
-import org.springframework.core.io.InputStreamResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -9,6 +9,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -21,9 +22,15 @@ public final class DownloadResponses {
 
     public static ResponseEntity<?> build(Path file, String contentType, String fileName, String rangeHeader)
             throws IOException {
+        return build(file, contentType, fileName, rangeHeader, null, null);
+    }
+
+    public static ResponseEntity<?> build(Path file, String contentType, String fileName, String rangeHeader,
+                                          String acceptEncoding, DownloadCompression compression)
+            throws IOException {
         long total = Files.size(file);
         String mime = contentType == null || contentType.isBlank() ? "application/octet-stream" : contentType;
-        Resource resource = new FileSystemResource(file);
+        MediaType mediaType = MediaType.parseMediaType(mime);
 
         HttpHeaders baseHeaders = new HttpHeaders();
         baseHeaders.set(HttpHeaders.ACCEPT_RANGES, "bytes");
@@ -36,13 +43,30 @@ public final class DownloadResponses {
                         .build();
             }
             return ResponseEntity.ok().headers(baseHeaders)
-                    .contentLength(0).contentType(MediaType.parseMediaType(mime)).body(new byte[0]);
+                    .contentLength(0).contentType(mediaType).build();
+        }
+
+        // 带 Range 的请求（视频拖动、断点续传）必须保持 identity，不能压缩
+        boolean rangeRequested = rangeHeader != null && !rangeHeader.isBlank();
+        if (!rangeRequested && compression != null) {
+            String encoding = compression.negotiate(acceptEncoding);
+            if (compression.shouldCompress(mime, fileName, total, encoding)) {
+                HttpHeaders headers = new HttpHeaders();
+                headers.set(HttpHeaders.CONTENT_DISPOSITION, contentDisposition(fileName));
+                // 压缩后实体字节与源文件偏移不再一致；客户端如发起 Range 请求会得到 identity 206
+                headers.set(HttpHeaders.CONTENT_ENCODING, encoding);
+                headers.add(HttpHeaders.VARY, HttpHeaders.ACCEPT_ENCODING);
+                return ResponseEntity.ok()
+                        .headers(headers)
+                        .contentType(mediaType)
+                        .body(new StreamingDownload(() -> compression.openStream(file)));
+            }
         }
 
         long start;
         long end;
         boolean partial = false;
-        if (rangeHeader == null || rangeHeader.isBlank()) {
+        if (!rangeRequested) {
             start = 0;
             end = total - 1;
         } else {
@@ -64,16 +88,13 @@ public final class DownloadResponses {
         headers.setContentLength(length);
         if (partial) {
             headers.set(HttpHeaders.CONTENT_RANGE, "bytes " + start + "-" + end + "/" + total);
-            java.io.InputStream in = Files.newInputStream(file);
-            in.skipNBytes(start);
-            return ResponseEntity.status(HttpStatus.PARTIAL_CONTENT)
-                    .headers(headers)
-                    .contentType(MediaType.parseMediaType(mime))
-                    .body(new InputStreamResource(new BoundedInputStream(in, length)));
         }
-        return ResponseEntity.ok()
+        Resource resource = start == 0 && length == total
+                ? new FileSystemResource(file)
+                : new RangeResource(file, start, length);
+        return ResponseEntity.status(partial ? HttpStatus.PARTIAL_CONTENT : HttpStatus.OK)
                 .headers(headers)
-                .contentType(MediaType.parseMediaType(mime))
+                .contentType(mediaType)
                 .body(resource);
     }
 
@@ -118,11 +139,55 @@ public final class DownloadResponses {
         return name.replaceAll("[^\\x20-\\x7E]", "_").replace("\"", "'");
     }
 
-    private static final class BoundedInputStream extends java.io.FilterInputStream {
+    /** 按 Range 切片顺序读取文件，不把文件读进内存。 */
+    private static final class RangeResource extends AbstractResource {
+        private final Path file;
+        private final long start;
+        private final long length;
+
+        private RangeResource(Path file, long start, long length) {
+            this.file = file;
+            this.start = start;
+            this.length = length;
+        }
+
+        @Override
+        public String getDescription() {
+            return "Range resource [" + file + "]";
+        }
+
+        @Override
+        public InputStream getInputStream() throws IOException {
+            InputStream in = Files.newInputStream(file);
+            if (start > 0) {
+                try {
+                    in.skipNBytes(start);
+                } catch (IOException | RuntimeException e) {
+                    in.close();
+                    throw e;
+                }
+            }
+            return new BoundedInputStream(in, length);
+        }
+
+        @Override
+        public boolean exists() {
+            return Files.isRegularFile(file);
+        }
+
+        @Override
+        public long contentLength() {
+            return length;
+        }
+    }
+
+    /** 最多读取指定字节数，读完自动关闭底层流。 */
+    private static final class BoundedInputStream extends InputStream {
+        private final InputStream in;
         private long remaining;
 
-        private BoundedInputStream(java.io.InputStream in, long remaining) {
-            super(in);
+        private BoundedInputStream(InputStream in, long remaining) {
+            this.in = in;
             this.remaining = remaining;
         }
 
@@ -131,7 +196,7 @@ public final class DownloadResponses {
             if (remaining <= 0) {
                 return -1;
             }
-            int b = super.read();
+            int b = in.read();
             if (b >= 0) {
                 remaining--;
             }
@@ -143,11 +208,17 @@ public final class DownloadResponses {
             if (remaining <= 0) {
                 return -1;
             }
-            int read = super.read(b, off, (int) Math.min(len, remaining));
+            int want = (int) Math.min(len, remaining);
+            int read = in.read(b, off, want);
             if (read > 0) {
                 remaining -= read;
             }
             return read;
+        }
+
+        @Override
+        public void close() throws IOException {
+            in.close();
         }
     }
 }

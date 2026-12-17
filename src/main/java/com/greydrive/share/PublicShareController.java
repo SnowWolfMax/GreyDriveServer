@@ -1,6 +1,7 @@
 package com.greydrive.share;
 
 import com.greydrive.common.ApiResponse;
+import com.greydrive.common.DownloadCompression;
 import com.greydrive.common.DownloadResponses;
 import com.greydrive.common.PageResult;
 import com.greydrive.share.ShareDtos.*;
@@ -26,9 +27,11 @@ public class PublicShareController {
     private static final String SHARE_TOKEN_HEADER = "X-Share-Token";
 
     private final ShareService shareService;
+    private final DownloadCompression downloadCompression;
 
-    public PublicShareController(ShareService shareService) {
+    public PublicShareController(ShareService shareService, DownloadCompression downloadCompression) {
         this.shareService = shareService;
+        this.downloadCompression = downloadCompression;
     }
 
     @Operation(summary = "分享元信息")
@@ -59,10 +62,12 @@ public class PublicShareController {
     @GetMapping("/{token}/files/{fileId}/download")
     public ResponseEntity<?> download(@PathVariable String token, @PathVariable long fileId,
                                       @RequestHeader(value = SHARE_TOKEN_HEADER, required = false) String accessToken,
-                                      @RequestHeader(value = HttpHeaders.RANGE, required = false) String range)
+                                      @RequestHeader(value = HttpHeaders.RANGE, required = false) String range,
+                                      @RequestHeader(value = HttpHeaders.ACCEPT_ENCODING, required = false) String acceptEncoding)
             throws IOException {
         ShareDownload content = shareService.download(token, accessToken, fileId, range);
-        return DownloadResponses.build(content.path(), content.mimeType(), content.fileName(), range);
+        return DownloadResponses.build(content.path(), content.mimeType(), content.fileName(), range,
+                acceptEncoding, downloadCompression);
     }
 
     @Operation(summary = "分享图片缩略图")

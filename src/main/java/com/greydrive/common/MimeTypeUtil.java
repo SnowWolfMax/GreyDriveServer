@@ -72,6 +72,47 @@ public final class MimeTypeUtil {
         return Set.of("jpg", "jpeg", "png", "gif", "bmp", "webp").contains(ext);
     }
 
+    private static final Set<String> ALREADY_COMPRESSED_EXT = Set.of(
+            "jpg", "jpeg", "png", "gif", "webp", "heic", "heif", "avif", "ico",
+            "mp4", "mkv", "avi", "mov", "wmv", "flv", "webm", "m4v", "ts",
+            "mp3", "flac", "aac", "ogg", "m4a", "wma", "opus",
+            "zip", "rar", "7z", "gz", "bz2", "xz", "zst", "tar", "lz4", "tgz",
+            "apk", "ipa", "jar", "war", "exe", "msi", "dmg", "iso", "img", "deb", "rpm",
+            "docx", "xlsx", "pptx", "odt", "ods", "odp", "epub",
+            "pdf", "woff", "woff2", "ttf", "otf", "eot", "swf"
+    );
+
+    /** 非文本但可压缩的扩展名（调色板位图、无损音频、多边形/矢量等） */
+    private static final Set<String> COMPRESSIBLE_BINARY_EXT = Set.of(
+            "bmp", "tif", "tiff", "svg", "wav", "aiff", "aif", "psd", "tga",
+            "log", "csv", "tsv", "sql", "json", "xml", "yaml", "yml", "ini", "conf", "properties",
+            "md", "markdown", "html", "htm", "css", "js", "mjs", "map", "txt"
+    );
+
+    public static boolean isCompressible(String mimeType, String fileName) {
+        String ext = extension(fileName);
+        if (ALREADY_COMPRESSED_EXT.contains(ext)) {
+            return false;
+        }
+        if (COMPRESSIBLE_BINARY_EXT.contains(ext)) {
+            return true;
+        }
+        if (isText(mimeType, fileName)) {
+            return true;
+        }
+        String mime = mimeType == null ? "" : mimeType.toLowerCase(Locale.ROOT);
+        if (mime.startsWith("text/") || mime.contains("json") || mime.contains("xml")
+                || mime.contains("javascript") || mime.contains("yaml") || mime.contains("x-sh")) {
+            return true;
+        }
+        if (mime.startsWith("image/") || mime.startsWith("video/") || mime.startsWith("audio/")
+                || mime.startsWith("font/") || mime.contains("zip") || mime.contains("compressed")) {
+            return false;
+        }
+        // 无法识别的二进制默认不压，避免对已压缩内容白费 CPU
+        return false;
+    }
+
     public static boolean isText(String mimeType, String fileName) {
         if (mimeType != null && mimeType.toLowerCase(Locale.ROOT).startsWith("text/")) {
             return true;

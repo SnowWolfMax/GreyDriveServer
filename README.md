@@ -8,7 +8,7 @@
 - 二次验证：TOTP（认证器 App）+ 一次性恢复码，默认强制启用
 - 认证与用户：注册、登录（JWT）、refresh token 自动轮换、登录设备管理、资料与密码修改
 - 目录管理：新建、列表、重命名、移动、面包屑、软删除
-- 文件管理：分片上传、断点续传、秒传（SHA-256 去重）、Range 下载
+- 文件管理：分片上传、断点续传、秒传（SHA-256 去重）、Range 下载、下载链路带宽压缩（gzip）
 - 回收站：软删除、恢复、彻底删除、清空、超期自动清理
 - 搜索筛选：关键字、类型、扩展名、大小、标签、收藏、时间范围
 - 标签与收藏
@@ -121,6 +121,9 @@ data/logs/greydrive.log                   # 运行日志
 | `greydrive.cleanup.enabled` | true | 是否启用定时清理 |
 | `greydrive.cleanup.chunk-interval` | PT10M | 过期分片扫描间隔 |
 | `greydrive.cleanup.recycle-interval` | PT1H | 回收站清理间隔 |
+| `greydrive.download.compression.enabled` | true | 下载时按 Accept-Encoding 做 gzip 带宽压缩 |
+| `greydrive.download.compression.min-size` | 1024 | 小于该字节数的文件不做带宽压缩 |
+| `greydrive.download.compression.gzip-level` | 6 | gzip 等级 1–9（越大越小越慢） |
 
 ## 数据备份与恢复
 
@@ -157,13 +160,4 @@ tar czf greydrive-backup-$(date +%F).tgz config data
 
 ## 文档
 
-- [总体设计](docs/01-architecture.md)
-- [API 契约](docs/02-api.md)
-- [数据库设计](docs/03-database.md)
-- [部署与运维](docs/04-deployment-operations.md)
-- [安全说明](docs/05-security.md)
-- [自主决策记录](docs/06-decision-record.md)
-- [验收文档](docs/07-acceptance.md)
-- [已知限制](docs/08-known-limitations.md)
-- [服务端选型说明（云服务器版）](docs/服务端选型说明（云服务器版）.md)
-- [服务端选型说明（私人内网版）](docs/服务端选型说明（私人内网版）.md)
+- API 交互文档：启动后访问 `/swagger-ui/index.html` 或 `/v3/api-docs`

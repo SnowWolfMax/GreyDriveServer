@@ -9,10 +9,10 @@ server:
       min-spare: 5
     accept-count: 100
     max-connections: 2000
+  # 压缩由 HttpCompressionFilter（接口/静态资源）和 DownloadCompression（下载）负责；
+  # 关闭 Tomcat 连接器压缩，避免对 Range/206 响应二次压缩
   compression:
-    enabled: true
-    mime-types: application/json,text/html,text/plain,text/css,application/javascript,image/svg+xml
-    min-response-size: 1024
+    enabled: false
 
 spring:
   application:
@@ -85,6 +85,11 @@ greydrive:
     enabled: true
     chunk-interval: PT10M
     recycle-interval: PT1H
+  download:
+    compression:
+      enabled: true
+      min-size: 1024
+      gzip-level: 6
 
 springdoc:
   api-docs:
