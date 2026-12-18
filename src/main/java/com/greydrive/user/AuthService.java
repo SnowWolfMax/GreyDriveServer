@@ -7,6 +7,8 @@ import com.greydrive.config.GreyDriveProperties;
 import com.greydrive.mfa.MfaService;
 import com.greydrive.oplog.OperationLogService;
 import com.greydrive.security.JwtService;
+import com.greydrive.security.LoginAttemptService;
+import com.greydrive.security.PasswordPolicy;
 import com.greydrive.user.dto.AuthDtos.ChangePasswordRequest;
 import com.greydrive.user.dto.AuthDtos.LoginRequest;
 import com.greydrive.user.dto.AuthDtos.LoginResponse;
@@ -36,10 +38,13 @@ public class AuthService {
     private final GreyDriveProperties properties;
     private final OperationLogService operationLogService;
     private final RefreshTokenService refreshTokenService;
+    private final LoginAttemptService loginAttemptService;
+    private final PasswordPolicy passwordPolicy;
 
     public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder, JwtService jwtService,
                        MfaService mfaService, GreyDriveProperties properties,
-                       OperationLogService operationLogService, RefreshTokenService refreshTokenService) {
+                       OperationLogService operationLogService, RefreshTokenService refreshTokenService,
+                       LoginAttemptService loginAttemptService, PasswordPolicy passwordPolicy) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
@@ -47,10 +52,16 @@ public class AuthService {
         this.properties = properties;
         this.operationLogService = operationLogService;
         this.refreshTokenService = refreshTokenService;
+        this.loginAttemptService = loginAttemptService;
+        this.passwordPolicy = passwordPolicy;
     }
 
     @Transactional
     public UserView register(RegisterRequest request) {
+        if (!properties.getSecurity().isRegistrationEnabled()) {
+            throw new BizException(ErrorCode.FORBIDDEN, "当前未开放注册");
+        }
+        passwordPolicy.validate(request.password());
         if (userRepository.existsByUsername(request.username())) {
             throw new BizException(ErrorCode.USERNAME_EXISTS);
         }
@@ -72,14 +83,21 @@ public class AuthService {
 
     @Transactional
     public LoginResponse login(LoginRequest request) {
-        User user = userRepository.findByUsername(request.username())
-                .orElseThrow(() -> new BizException(ErrorCode.BAD_CREDENTIALS));
+        String ip = WebRequestInfo.clientIp();
+        loginAttemptService.checkAllowed(request.username(), ip);
+        User user = userRepository.findByUsername(request.username()).orElse(null);
+        if (user == null) {
+            loginAttemptService.recordFailure(request.username(), ip);
+            throw new BizException(ErrorCode.BAD_CREDENTIALS);
+        }
         if (!"ACTIVE".equals(user.getStatus())) {
             throw new BizException(ErrorCode.FORBIDDEN, "账号已停用");
         }
         if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
+            loginAttemptService.recordFailure(request.username(), ip);
             throw new BizException(ErrorCode.BAD_CREDENTIALS);
         }
+        loginAttemptService.recordSuccess(request.username(), ip);
         if (mfaService.isEnabled(user.getId())) {
             return new LoginResponse(null, "Bearer", 0, toView(user), true, false,
                     jwtService.issueMfaToken(user.getId(), "verify"), null);
@@ -189,6 +207,7 @@ public class AuthService {
         if (!passwordEncoder.matches(request.oldPassword(), user.getPasswordHash())) {
             throw new BizException(ErrorCode.BAD_CREDENTIALS, "原密码错误");
         }
+        passwordPolicy.validate(request.newPassword());
         user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
         user.setTokenVersion(user.getTokenVersion() + 1);
         userRepository.save(user);

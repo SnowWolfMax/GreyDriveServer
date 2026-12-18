@@ -1,6 +1,7 @@
 package com.greydrive;
 
 import com.greydrive.bootstrap.Bootstrap;
+import com.greydrive.cli.AdminCli;
 import com.greydrive.config.GreyDriveProperties;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
@@ -17,6 +18,9 @@ public class GreyDriveApplication {
 
     public static void main(String[] args) {
         Bootstrap.init();
+        if (AdminCli.isCommand(args)) {
+            System.exit(AdminCli.run(args));
+        }
         SpringApplication.run(GreyDriveApplication.class, args);
     }
 }

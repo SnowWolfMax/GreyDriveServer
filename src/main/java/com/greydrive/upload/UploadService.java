@@ -49,10 +49,12 @@ public class UploadService {
     private final BlobService blobService;
     private final StoragePaths storagePaths;
     private final GreyDriveProperties properties;
+    private final UploadPolicy uploadPolicy;
 
     public UploadService(UploadSessionRepository sessionRepository, UploadChunkRepository chunkRepository,
                          CloudFileRepository fileRepository, FileService fileService, FolderService folderService,
-                         BlobService blobService, StoragePaths storagePaths, GreyDriveProperties properties) {
+                         BlobService blobService, StoragePaths storagePaths, GreyDriveProperties properties,
+                         UploadPolicy uploadPolicy) {
         this.sessionRepository = sessionRepository;
         this.chunkRepository = chunkRepository;
         this.fileRepository = fileRepository;
@@ -61,6 +63,7 @@ public class UploadService {
         this.blobService = blobService;
         this.storagePaths = storagePaths;
         this.properties = properties;
+        this.uploadPolicy = uploadPolicy;
     }
 
     @Transactional
@@ -69,6 +72,7 @@ public class UploadService {
             throw new BizException(ErrorCode.TOO_LARGE, "超过单文件大小上限");
         }
         String fileName = sanitize(request.fileName());
+        uploadPolicy.validateFileName(fileName);
         if (request.folderId() != null) {
             folderService.requireFolder(request.folderId(), userId);
         }

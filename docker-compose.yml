@@ -1,0 +1,9 @@
+services:
+  greydrive:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "20020:20020"
+    volumes:
+      - ./data:/opt/greydrive/data
+      - ./config:/opt/greydrive/config

@@ -16,5 +16,8 @@ public interface FileVersionRepository extends JpaRepository<FileVersion, Long> 
     @Query("select coalesce(max(v.versionNo), 0) from FileVersion v where v.fileId = :fileId")
     int maxVersionNo(@Param("fileId") Long fileId);
 
+    @Query("select v.sha256, count(v) from FileVersion v group by v.sha256")
+    List<Object[]> countRefsBySha();
+
     void deleteByFileId(Long fileId);
 }

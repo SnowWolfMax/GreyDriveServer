@@ -1,6 +1,8 @@
 server:
   port: 20020
   address: 0.0.0.0
+  # 优雅停机：等待处理中的请求完成
+  shutdown: graceful
   # 不启用容器级转发头改写：客户端 IP 由 WebRequestInfo 按 trusted-proxies 白名单解析
   forward-headers-strategy: none
   tomcat:
@@ -17,6 +19,8 @@ server:
 spring:
   application:
     name: GreyDrive
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
   datasource:
     url: jdbc:h2:file:./data/db/greydrive;DB_CLOSE_ON_EXIT=FALSE;AUTO_SERVER=FALSE
     driver-class-name: org.h2.Driver
@@ -67,8 +71,22 @@ greydrive:
     mfa-issuer: GreyDrive
     # 可信反向代理 IP 列表（精确匹配）；为空时不采信 X-Forwarded-For，直接用 remoteAddr
     trusted-proxies: []
+    registration-enabled: true
+    password-min-length: 8
+    password-require-complexity: true
+    login-max-attempts: 5
+    login-window: PT5M
+    login-lock-duration: PT15M
+    rate-limit-enabled: false
+    rate-limit-per-minute: 300
+    security-headers-enabled: true
+    swagger-enabled: true
+    hsts-enabled: true
+    ip-allowlist: []
+    ip-blocklist: []
   upload:
     session-ttl: PT24H
+    blocked-extensions: []
   recycle:
     retention: P30D
   share:
@@ -90,6 +108,12 @@ greydrive:
       enabled: true
       min-size: 1024
       gzip-level: 6
+  diagnostics:
+    min-free-disk-bytes: 104857600
+    max-log-export-rows: 5000
+  observability:
+    slow-request-threshold: PT1S
+    access-log-enabled: false
 
 springdoc:
   api-docs:

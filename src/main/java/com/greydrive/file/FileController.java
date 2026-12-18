@@ -129,6 +129,29 @@ public class FileController {
                 acceptEncoding, downloadCompression);
     }
 
+    @Operation(summary = "校验文件内容完整性（SHA-256）")
+    @GetMapping("/files/{id}/verify")
+    public ApiResponse<FileDtos.FileVerifyView> verify(@PathVariable long id) {
+        long userId = CurrentUser.id();
+        CloudFile file = fileService.requireFile(userId, id);
+        if (file.getSha256() == null) {
+            throw new BizException(ErrorCode.FILE_NOT_FOUND);
+        }
+        Path path = storageService.path(BlobService.storageKey(file.getSha256()));
+        if (!Files.isRegularFile(path)) {
+            throw new BizException(ErrorCode.STORAGE_ERROR, "文件内容缺失");
+        }
+        String actual;
+        try {
+            actual = Hashing.sha256Hex(path);
+        } catch (IOException e) {
+            throw new BizException(ErrorCode.STORAGE_ERROR, "读取文件失败");
+        }
+        boolean ok = actual.equalsIgnoreCase(file.getSha256());
+        return ApiResponse.ok(new FileDtos.FileVerifyView(ok, file.getId(), file.getName(),
+                file.getSha256(), actual, file.getSize()));
+    }
+
     @Operation(summary = "收藏文件")
     @PutMapping("/files/{id}/favorite")
     public ApiResponse<FileView> favorite(@PathVariable long id) {

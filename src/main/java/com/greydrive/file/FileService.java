@@ -11,6 +11,7 @@ import com.greydrive.folder.FolderService;
 import com.greydrive.oplog.OperationLogService;
 import com.greydrive.recent.RecentService;
 import com.greydrive.tag.FileTagRepository;
+import com.greydrive.upload.UploadPolicy;
 import com.greydrive.version.FileVersion;
 import com.greydrive.version.FileVersionRepository;
 import jakarta.persistence.criteria.Predicate;
@@ -35,11 +36,12 @@ public class FileService {
     private final BlobService blobService;
     private final RecentService recentService;
     private final OperationLogService operationLogService;
+    private final UploadPolicy uploadPolicy;
 
     public FileService(CloudFileRepository fileRepository, FileVersionRepository versionRepository,
                        FileTagRepository fileTagRepository, FolderService folderService,
                        BlobService blobService, RecentService recentService,
-                       OperationLogService operationLogService) {
+                       OperationLogService operationLogService, UploadPolicy uploadPolicy) {
         this.fileRepository = fileRepository;
         this.versionRepository = versionRepository;
         this.fileTagRepository = fileTagRepository;
@@ -47,6 +49,7 @@ public class FileService {
         this.blobService = blobService;
         this.recentService = recentService;
         this.operationLogService = operationLogService;
+        this.uploadPolicy = uploadPolicy;
     }
 
     @Transactional(readOnly = true)
@@ -112,6 +115,7 @@ public class FileService {
     public FileView rename(long userId, long fileId, String name) {
         CloudFile file = requireFile(userId, fileId);
         String clean = sanitizeFileName(name);
+        uploadPolicy.validateFileName(clean);
         if (nameExists(userId, file.getFolderId(), clean, fileId)) {
             throw new BizException(ErrorCode.NAME_CONFLICT, "同名文件已存在");
         }
@@ -179,6 +183,7 @@ public class FileService {
             return new FileDtos.CheckHashResponse(false, null);
         }
         String name = sanitizeFileName(fileName);
+        uploadPolicy.validateFileName(name);
         CloudFile file = createFile(userId, folderId, name, sha256.toLowerCase(Locale.ROOT), size,
                 MimeTypeUtil.guess(name), userId);
         operationLogService.record(userId, "FILE_INSTANT_UPLOAD", "FILE", file.getId(), name,

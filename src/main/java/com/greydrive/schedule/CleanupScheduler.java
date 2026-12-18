@@ -35,6 +35,14 @@ public class CleanupScheduler {
         this.properties = properties;
     }
 
+    public Instant lastChunkRun() {
+        return lastChunkRun;
+    }
+
+    public Instant lastRecycleRun() {
+        return lastRecycleRun;
+    }
+
     @Scheduled(fixedDelay = 30_000, initialDelay = 30_000)
     public void tick() {
         if (!properties.getCleanup().isEnabled()) {

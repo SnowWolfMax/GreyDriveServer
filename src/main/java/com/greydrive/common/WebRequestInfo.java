@@ -35,7 +35,11 @@ public final class WebRequestInfo {
     }
 
     public static String clientIp() {
-        HttpServletRequest request = current();
+        return clientIp(current());
+    }
+
+    /** 供过滤器等 RequestContextHolder 尚未初始化时直接使用。 */
+    public static String clientIp(HttpServletRequest request) {
         if (request == null) {
             return null;
         }

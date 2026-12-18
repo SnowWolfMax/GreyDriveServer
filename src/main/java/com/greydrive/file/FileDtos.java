@@ -29,4 +29,8 @@ public final class FileDtos {
 
     public record CheckHashResponse(boolean hit, Long fileId) {
     }
+
+    public record FileVerifyView(boolean ok, long fileId, String name, String expectedSha256,
+                                 String actualSha256, long size) {
+    }
 }

@@ -28,6 +28,8 @@ public class GreyDriveProperties {
     private Pagination pagination = new Pagination();
     private Cleanup cleanup = new Cleanup();
     private Download download = new Download();
+    private Diagnostics diagnostics = new Diagnostics();
+    private Observability observability = new Observability();
 
     @Getter
     @Setter
@@ -48,12 +50,40 @@ public class GreyDriveProperties {
         private String mfaIssuer = "GreyDrive";
         /** 可信反向代理地址白名单（精确匹配），为空时不采信 X-Forwarded-For。 */
         private List<String> trustedProxies = new ArrayList<>();
+        /** 是否开放注册 */
+        private boolean registrationEnabled = true;
+        /** 密码最小长度 */
+        private int passwordMinLength = 8;
+        /** 是否要求密码包含字母和数字 */
+        private boolean passwordRequireComplexity = true;
+        /** 登录失败次数上限（同一用户名 + IP） */
+        private int loginMaxAttempts = 5;
+        /** 登录失败计数窗口 */
+        private Duration loginWindow = Duration.ofMinutes(5);
+        /** 达到失败上限后的锁定时长 */
+        private Duration loginLockDuration = Duration.ofMinutes(15);
+        /** 是否启用全局 IP 限流 */
+        private boolean rateLimitEnabled = false;
+        /** 每 IP 每分钟请求上限 */
+        private int rateLimitPerMinute = 300;
+        /** 是否附加安全响应头 */
+        private boolean securityHeadersEnabled = true;
+        /** 是否开放 Swagger UI / OpenAPI */
+        private boolean swaggerEnabled = true;
+        /** HTTPS 请求时是否附加 HSTS */
+        private boolean hstsEnabled = true;
+        /** IP 白名单；非空时仅允许列表内 IP（健康检查除外） */
+        private List<String> ipAllowlist = new ArrayList<>();
+        /** IP 黑名单；列表内 IP 拒绝访问（健康检查除外） */
+        private List<String> ipBlocklist = new ArrayList<>();
     }
 
     @Getter
     @Setter
     public static class Upload {
         private Duration sessionTtl = Duration.ofHours(24);
+        /** 禁止上传的扩展名（不含点，小写，如 exe、bat）；空表示不限制 */
+        private List<String> blockedExtensions = new ArrayList<>();
     }
 
     @Getter
@@ -108,5 +138,23 @@ public class GreyDriveProperties {
         private long minSize = 1024;
         /** gzip 压缩等级，1–9，默认 6；1 最快、9 体积最小 */
         private int gzipLevel = 6;
+    }
+
+    @Getter
+    @Setter
+    public static class Diagnostics {
+        /** 磁盘剩余空间低于该值时告警/就绪降级 */
+        private long minFreeDiskBytes = 100L * 1024 * 1024;
+        /** 操作日志导出的最大行数 */
+        private int maxLogExportRows = 5000;
+    }
+
+    @Getter
+    @Setter
+    public static class Observability {
+        /** 慢请求日志阈值 */
+        private Duration slowRequestThreshold = Duration.ofSeconds(1);
+        /** 是否记录全部访问日志（DEBUG/INFO） */
+        private boolean accessLogEnabled = false;
     }
 }

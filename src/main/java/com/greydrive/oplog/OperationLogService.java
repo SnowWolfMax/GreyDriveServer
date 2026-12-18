@@ -47,7 +47,21 @@ public class OperationLogService {
     @Transactional(readOnly = true)
     public Page<OperationLog> search(Long userId, String action, String resourceType,
                                      Instant from, Instant to, Pageable pageable) {
-        Specification<OperationLog> spec = (root, query, cb) -> {
+        return repository.findAll(buildSpec(userId, action, resourceType, from, to), pageable);
+    }
+
+    @Transactional(readOnly = true)
+    public List<OperationLog> list(Long userId, String action, String resourceType,
+                                   Instant from, Instant to, int maxRows) {
+        Pageable pageable = org.springframework.data.domain.PageRequest.of(0, Math.max(1, maxRows),
+                org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Direction.DESC,
+                        "createdAt"));
+        return repository.findAll(buildSpec(userId, action, resourceType, from, to), pageable).getContent();
+    }
+
+    private Specification<OperationLog> buildSpec(Long userId, String action, String resourceType,
+                                                  Instant from, Instant to) {
+        return (root, query, cb) -> {
             List<jakarta.persistence.criteria.Predicate> predicates = new ArrayList<>();
             predicates.add(cb.equal(root.get("userId"), userId));
             if (action != null && !action.isBlank()) {
@@ -64,6 +78,5 @@ public class OperationLogService {
             }
             return cb.and(predicates.toArray(new jakarta.persistence.criteria.Predicate[0]));
         };
-        return repository.findAll(spec, pageable);
     }
 }

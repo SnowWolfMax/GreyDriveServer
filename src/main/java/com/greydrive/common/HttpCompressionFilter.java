@@ -36,7 +36,7 @@ public class HttpCompressionFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         String encoding = null;
-        if (!"HEAD".equalsIgnoreCase(request.getMethod()) && !isDownload(request)) {
+        if (!"HEAD".equalsIgnoreCase(request.getMethod()) && !isSkip(request)) {
             encoding = compression.negotiate(request.getHeader(HttpHeaders.ACCEPT_ENCODING));
         }
         if (encoding == null) {
@@ -73,8 +73,9 @@ public class HttpCompressionFilter extends OncePerRequestFilter {
         }
     }
 
-    private static boolean isDownload(HttpServletRequest request) {
+    /** 下载与导出等可能较大的流式响应不缓冲整包，交给各自接口直接写出。 */
+    private static boolean isSkip(HttpServletRequest request) {
         String path = request.getRequestURI();
-        return path != null && path.endsWith("/download");
+        return path != null && (path.endsWith("/download") || path.endsWith("/logs/export"));
     }
 }
