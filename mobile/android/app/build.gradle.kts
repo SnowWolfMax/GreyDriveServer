@@ -5,11 +5,11 @@ plugins {
 }
 
 android {
-    namespace = "com.greydrive.mobile"
+    namespace = "com.cloudlith.mobile"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.greydrive.mobile"
+        applicationId = "com.cloudlith.mobile"
         minSdk = 26
         targetSdk = 35
         versionCode = 1

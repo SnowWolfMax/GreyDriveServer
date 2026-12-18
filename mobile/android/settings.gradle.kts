@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "GreyDriveMobile"
+rootProject.name = "CloudLithMobile"
 include(":app")

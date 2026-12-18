@@ -20,15 +20,15 @@ jobs:
       - name: Build release packages
         run: |
           mkdir -p dist/windows dist/linux
-          cp target/GreyDrive.jar dist/windows/
+          cp target/CloudLith.jar dist/windows/
           cp start.bat dist/windows/
-          cp target/GreyDrive.jar dist/linux/
+          cp target/CloudLith.jar dist/linux/
           cp start.sh dist/linux/
           chmod +x dist/linux/start.sh
-          (cd dist/windows && zip -r ../gd-server-windows.zip GreyDrive.jar start.bat)
-          (cd dist/linux && zip -r ../gd-server-linux.zip GreyDrive.jar start.sh)
+          (cd dist/windows && zip -r ../gd-server-windows.zip CloudLith.jar start.bat)
+          (cd dist/linux && zip -r ../gd-server-linux.zip CloudLith.jar start.sh)
           sha256sum dist/*.zip > dist/SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
-          name: greydrive-1.0.4
+          name: cloudlith-artifact
           path: dist/

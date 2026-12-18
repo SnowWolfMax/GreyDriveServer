@@ -18,11 +18,11 @@ server:
 
 spring:
   application:
-    name: GreyDrive
+    name: CloudLith
   lifecycle:
     timeout-per-shutdown-phase: 20s
   datasource:
-    url: jdbc:h2:file:./data/db/greydrive;DB_CLOSE_ON_EXIT=FALSE;AUTO_SERVER=FALSE
+    url: jdbc:h2:file:./data/db/cloudlith;DB_CLOSE_ON_EXIT=FALSE;AUTO_SERVER=FALSE
     driver-class-name: org.h2.Driver
     username: sa
     password: ""
@@ -53,7 +53,7 @@ spring:
     problemdetails:
       enabled: false
 
-greydrive:
+cloudlith:
   data-dir: ./data
   admin:
     enabled: false
@@ -68,7 +68,7 @@ greydrive:
     share-access-ttl: PT30M
     mfa-required: true
     mfa-challenge-ttl: PT5M
-    mfa-issuer: GreyDrive
+    mfa-issuer: CloudLith
     # 可信反向代理 IP 列表（精确匹配）；为空时不采信 X-Forwarded-For，直接用 remoteAddr
     trusted-proxies: []
     registration-enabled: true
@@ -123,7 +123,7 @@ springdoc:
 
 logging:
   file:
-    name: ./data/logs/greydrive.log
+    name: ./data/logs/cloudlith.log
   logback:
     rollingpolicy:
       max-file-size: 50MB
@@ -131,7 +131,7 @@ logging:
       total-size-cap: 1GB
   level:
     root: INFO
-    com.greydrive: INFO
+    com.cloudlith: INFO
   pattern:
     file: "%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%thread] %logger{36} - %msg%n"
     console: "%d{HH:mm:ss.SSS} %-5level %logger{20} - %msg%n"

@@ -11,11 +11,11 @@
         <relativePath/>
     </parent>
 
-    <groupId>com.greydrive</groupId>
-    <artifactId>grey-drive</artifactId>
-    <version>1.0.4</version>
-    <name>GreyDrive</name>
-    <description>GreyDrive - single-node cloud drive server</description>
+    <groupId>com.cloudlith</groupId>
+    <artifactId>cloud-lith</artifactId>
+    <version>1.0.5</version>
+    <name>CloudLith</name>
+    <description>CloudLith - single-node cloud drive server</description>
 
     <properties>
         <java.version>21</java.version>
@@ -115,7 +115,7 @@
     </dependencies>
 
     <build>
-        <finalName>GreyDrive</finalName>
+        <finalName>CloudLith</finalName>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>

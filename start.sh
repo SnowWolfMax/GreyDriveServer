@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# GreyDrive server launcher (Linux).
+# CloudLith server launcher (Linux).
 # GC: serial = lowest memory footprint (default); zgc = generational ZGC, lower pause but more RSS.
-# Use GREYDRIVE_GC=zgc to enable ZGC, or override JAVA_OPTS entirely.
+# Use CLOUDLITH_GC=zgc to enable ZGC, or override JAVA_OPTS entirely.
 set -uo pipefail
 
 cd "$(dirname "$0")" || exit 1
 
-JAR="GreyDrive.jar"
+JAR="CloudLith.jar"
 if [ ! -f "$JAR" ]; then
     echo "[ERROR] $JAR not found. Put it in the same folder as this script."
     exit 1
@@ -35,7 +35,7 @@ if [ "$JMAJOR" -lt 21 ]; then
 fi
 
 # Keep data persistent even when launched from an unpacked (temp) directory.
-DATA_HOME="${GREYDRIVE_DATA_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/GreyDrive/data}"
+DATA_HOME="${CLOUDLITH_DATA_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/CloudLith/data}"
 if [ ! -e "data" ]; then
     mkdir -p "$DATA_HOME" 2>/dev/null
     ln -s "$DATA_HOME" data 2>/dev/null || {
@@ -46,13 +46,13 @@ fi
 
 LOGDIR="$PWD/data/logs"
 mkdir -p "$LOGDIR" 2>/dev/null
-LOG="$LOGDIR/greydrive.log"
+LOG="$LOGDIR/cloudlith.log"
 CONSOLE_LOG="$LOGDIR/console.log"
 [ -f "$LOG" ] || : > "$LOG"
 [ -f "$CONSOLE_LOG" ] || : > "$CONSOLE_LOG"
 
 if [ -z "${JAVA_OPTS:-}" ]; then
-    GC_MODE="${GREYDRIVE_GC:-serial}"
+    GC_MODE="${CLOUDLITH_GC:-serial}"
     GC_OPTS="-XX:+UseSerialGC"
     if [ "$GC_MODE" = "zgc" ]; then
         GC_OPTS="-XX:+UseZGC"
@@ -72,12 +72,12 @@ cat <<'BANNER'
   \______/  |__|    \__, / /____/  \____/  |___/_ /_/    \___/  \___/
                    /____/
 
- :: GreyDrive Server :: by GreyZ
+ :: CloudLith Server :: by GreyZ
 
 BANNER
 
 echo "=========================================="
-echo "  GreyDrive starting...  Press Ctrl+C to stop"
+echo "  CloudLith starting...  Press Ctrl+C to stop"
 echo "  Java : $JVER"
 echo "  Data : $PWD/data"
 echo "  Log  : $LOG"
@@ -103,8 +103,8 @@ JAVA_PID=$!
 (
     while IFS= read -r line; do
         case "$line" in
-            *"Started GreyDriveApplication in "*)
-                sec="$(printf '%s\n' "$line" | sed -n 's/.*Started GreyDriveApplication in \([0-9][0-9.]*\) seconds.*/\1/p')"
+            *"Started CloudLithApplication in "*)
+                sec="$(printf '%s\n' "$line" | sed -n 's/.*Started CloudLithApplication in \([0-9][0-9.]*\) seconds.*/\1/p')"
                 sleep 1
                 tail -n 40 "$LOG" | grep -E '服务/API|管理后台|Swagger:|OpenAPI:' | tail -n 4 || true
                 if [ -n "$sec" ]; then
@@ -124,8 +124,8 @@ EXITCODE=$?
 
 echo
 if [ "$EXITCODE" -ne 0 ]; then
-    echo "[ERROR] GreyDrive exited with code $EXITCODE. See the log: $LOG"
+    echo "[ERROR] CloudLith exited with code $EXITCODE. See the log: $LOG"
 else
-    echo "GreyDrive stopped."
+    echo "CloudLith stopped."
 fi
 exit "$EXITCODE"

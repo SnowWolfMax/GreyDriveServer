@@ -151,7 +151,7 @@ function renderShell(active, title, content, topActions = '') {
 }
 
 function authCard(title, body) {
-    return `<div class="auth-wrap"><div class="auth-card"><h1>GreyDrive</h1><div class="sub">${esc(title)}</div>${body}</div></div>`;
+    return `<div class="auth-wrap"><div class="auth-card"><h1>CloudLith</h1><div class="sub">${esc(title)}</div>${body}</div></div>`;
 }
 
 /* ---------------- auth ---------------- */
